@@ -51,6 +51,8 @@ val s2 = sample realLerp frames 2.0   (* 20.0 *)
 (* Out-of-range time clamps to the first / last frame value. *)
 val before = sample realLerp frames (~1.0)  (* 0.0  *)
 val after  = sample realLerp frames 3.0     (* 20.0 *)
+
+(* Frames that share a time make a jump: at that time the later one wins. *)
 ```
 
 ### Easing functions
@@ -74,8 +76,7 @@ BounceIn  BounceOut  BounceInOut
 
 Every easing satisfies the boundary contract `ease e 0.0 = 0.0` and
 `ease e 1.0 = 1.0`. The `back`, `elastic`, and `bounce` families overshoot
-between the endpoints; the elastic curves are damped to stay within a
-`[-0.3, 1.3]` envelope.
+between the endpoints; the elastic curves stay within `[-0.38, 1.38]`.
 
 ## Testing
 

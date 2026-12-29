@@ -114,16 +114,77 @@ struct
     let
       (* finer sample set including overshoot regions *)
       val fine = List.tabulate (101, fn i => real i / 100.0)
-      fun within e =
-        List.all (fn t => let val v = ease e t in v >= ~0.3 andalso v <= 1.3 end) fine
+      fun inside (lo, hi) e =
+        List.all (fn t => let val v = ease e t in v >= lo andalso v <= hi end) fine
+      val within = inside (~0.3, 1.3)
+      (* Penner's elastic curves peak at 1.3731 and dip to -0.3731 *)
+      val elastic = inside (~0.38, 1.38)
     in
-      Harness.section "Bounce/elastic stay within [-0.3, 1.3]";
-      Harness.check "ElasticIn in [-0.3,1.3]" (within ElasticIn);
-      Harness.check "ElasticOut in [-0.3,1.3]" (within ElasticOut);
-      Harness.check "ElasticInOut in [-0.3,1.3]" (within ElasticInOut);
+      Harness.section "Bounce stays within [-0.3, 1.3], elastic within [-0.38, 1.38]";
+      Harness.check "ElasticIn in [-0.38,1.38]" (elastic ElasticIn);
+      Harness.check "ElasticOut in [-0.38,1.38]" (elastic ElasticOut);
+      Harness.check "ElasticInOut in [-0.38,1.38]" (elastic ElasticInOut);
       Harness.check "BounceIn in [-0.3,1.3]" (within BounceIn);
       Harness.check "BounceOut in [-0.3,1.3]" (within BounceOut);
       Harness.check "BounceInOut in [-0.3,1.3]" (within BounceInOut)
+    end
+
+  fun section8_continuity () =
+    let
+      (* the largest move between samples 1E~5 apart; the Expo curves step by
+         2^-10 onto their endpoint, every other curve is continuous *)
+      fun smooth e =
+        let
+          fun go (i, prev) =
+            i > 100000 orelse
+            let val v = ease e (real i / 100000.0)
+            in Real.abs (v - prev) < 0.01 andalso go (i + 1, v) end
+        in go (1, ease e 0.0) end
+    in
+      Harness.section "No jumps between nearby samples";
+      List.app (fn (nm, e) => Harness.check (nm ^ " is continuous") (smooth e)) allEasings;
+      checkReal "ElasticOut leaves 0 continuously" (0.0, ease ElasticOut 1E~9);
+      checkReal "ElasticIn reaches 1 continuously" (1.0, ease ElasticIn 0.999999999);
+      checkReal "ElasticInOut 0.5 = 0.5" (0.5, ease ElasticInOut 0.5);
+      checkReal "ElasticInOut just below 0.5" (0.5, ease ElasticInOut 0.499999999)
+    end
+
+  fun section9_outside () =
+    let
+      (* sixty steps of 1/60 end just above 1 *)
+      val overshot = List.foldl (fn (_, a) => a + 1.0 / 60.0) 0.0 (List.tabulate (60, fn i => i))
+      fun isNumber e = List.all (fn t => not (Real.isNan (ease e t)))
+                         [~1.0, ~0.25, ~1E~9, overshot, 1.25, 2.5]
+    in
+      Harness.section "t outside [0,1]";
+      List.app (fn (nm, e) => Harness.check (nm ^ " is never NaN") (isNumber e)) allEasings;
+      checkReal "CircIn just above 1" (1.0, ease CircIn overshot);
+      checkReal "CircOut just below 0" (0.0, ease CircOut ~1E~9);
+      checkReal "CircInOut far below 0" (0.5, ease CircInOut ~0.75);
+      checkReal "CircInOut far above 1" (0.5, ease CircInOut 1.75)
+    end
+
+  fun section10_duplicates () =
+    let
+      fun fr (at, value) = { at = at, easing = Linear, value = value }
+      val head = [fr (0.0, 5.0), fr (0.0, 7.0), fr (1.0, 9.0)]
+      val mid  = [fr (0.0, 1.0), fr (1.0, 5.0), fr (1.0, 7.0), fr (2.0, 9.0)]
+      val tail = [fr (0.0, 1.0), fr (1.0, 5.0), fr (1.0, 7.0)]
+      val s = sample lerp
+    in
+      Harness.section "frames that share a time";
+      checkReal "pair at the head: later frame wins" (7.0, s head 0.0);
+      checkReal "pair at the head: just after" (7.0, s head 1E~9);
+      checkReal "pair at the head: before it, first frame" (5.0, s head ~1.0);
+      checkReal "pair in the middle" (7.0, s mid 1.0);
+      checkReal "pair at the end" (7.0, s tail 1.0);
+      (* on a frame the value is returned as it is, not interpolated *)
+      Harness.check "exactly on a frame"
+        (List.all (fn t => sample (fn _ => fn _ => fn _ => "mixed")
+                             [ { at = 0.0, easing = BackOut, value = "a" }
+                             , { at = 1.0, easing = BackOut, value = "b" }
+                             , { at = 2.0, easing = BackOut, value = "c" } ] t <> "mixed")
+           [0.0, 1.0, 2.0])
     end
 
   fun run () =
@@ -135,6 +196,9 @@ struct
     ; section5_knownvalues ()
     ; section6_sample ()
     ; section7_bounds ()
+    ; section8_continuity ()
+    ; section9_outside ()
+    ; section10_duplicates ()
     ; Harness.run ()
     )
 end
