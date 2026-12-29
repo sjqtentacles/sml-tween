@@ -114,16 +114,13 @@ struct
     let
       (* finer sample set including overshoot regions *)
       val fine = List.tabulate (101, fn i => real i / 100.0)
-      fun inside (lo, hi) e =
-        List.all (fn t => let val v = ease e t in v >= lo andalso v <= hi end) fine
-      val within = inside (~0.3, 1.3)
-      (* Penner's elastic curves peak at 1.3731 and dip to -0.3731 *)
-      val elastic = inside (~0.38, 1.38)
+      fun within e =
+        List.all (fn t => let val v = ease e t in v >= ~0.3 andalso v <= 1.3 end) fine
     in
-      Harness.section "Bounce stays within [-0.3, 1.3], elastic within [-0.38, 1.38]";
-      Harness.check "ElasticIn in [-0.38,1.38]" (elastic ElasticIn);
-      Harness.check "ElasticOut in [-0.38,1.38]" (elastic ElasticOut);
-      Harness.check "ElasticInOut in [-0.38,1.38]" (elastic ElasticInOut);
+      Harness.section "Bounce/elastic stay within [-0.3, 1.3]";
+      Harness.check "ElasticIn in [-0.3,1.3]" (within ElasticIn);
+      Harness.check "ElasticOut in [-0.3,1.3]" (within ElasticOut);
+      Harness.check "ElasticInOut in [-0.3,1.3]" (within ElasticInOut);
       Harness.check "BounceIn in [-0.3,1.3]" (within BounceIn);
       Harness.check "BounceOut in [-0.3,1.3]" (within BounceOut);
       Harness.check "BounceInOut in [-0.3,1.3]" (within BounceInOut)
@@ -146,7 +143,15 @@ struct
       checkReal "ElasticOut leaves 0 continuously" (0.0, ease ElasticOut 1E~9);
       checkReal "ElasticIn reaches 1 continuously" (1.0, ease ElasticIn 0.999999999);
       checkReal "ElasticInOut 0.5 = 0.5" (0.5, ease ElasticInOut 0.5);
-      checkReal "ElasticInOut just below 0.5" (0.5, ease ElasticInOut 0.499999999)
+      checkReal "ElasticInOut just below 0.5" (0.5, ease ElasticInOut 0.499999999);
+      (* past the first quarter period the damped amplitude is 0.75: where the
+         sine is 1 the curve is off its target by 0.75 * 2^(-10t) *)
+      checkReal "ElasticOut 0.15" (1.0 + 0.75 * Math.pow (2.0, ~1.5), ease ElasticOut 0.15);
+      checkReal "ElasticIn 0.85" (~0.75 * Math.pow (2.0, ~1.5), ease ElasticIn 0.85);
+      checkReal "ElasticInOut 0.6125" (1.0 + 0.375 * Math.pow (2.0, ~2.25), ease ElasticInOut 0.6125);
+      Harness.check "ElasticOut rises steadily to its target"
+        (List.all (fn i => ease ElasticOut (real i / 1000.0) < ease ElasticOut (real (i + 1) / 1000.0))
+           (List.tabulate (75, fn i => i)))
     end
 
   fun section9_outside () =

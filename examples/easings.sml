@@ -36,7 +36,15 @@ val curves =
   , ("quart io",   Tween.QuartInOut)
   , ("quint in",   Tween.QuintIn) ]
 
-fun toI v = let val n = Real.round (v * 255.0)
+(* Nearest int, ties to even, as the Basis defines Real.round. Not Real.round
+   itself: Poly/ML 5.9.2 on arm64 rounds ties away from zero, which would make
+   the picture depend on the compiler. *)
+fun roundEven x =
+  let val n = Real.floor x
+      val frac = x - real n
+  in if frac < 0.5 orelse (Real.== (frac, 0.5) andalso n mod 2 = 0) then n else n + 1 end
+
+fun toI v = let val n = roundEven (v * 255.0)
             in if n < 0 then 0 else if n > 255 then 255 else n end
 fun hueColor h =
   let val { r, g, b } = Color.hsvToRgb { h = h, s = 0.62, v = 1.0 }
@@ -47,7 +55,7 @@ val guide   = rgba (58, 66, 82, 255)
 
 fun valToY (y0, v) =
   let val norm = (v - vmin) / (vmax - vmin)
-  in y0 + Real.round ((1.0 - norm) * real plotH) end
+  in y0 + roundEven ((1.0 - norm) * real plotH) end
 
 fun drawCell (img, k, easing) =
   let
@@ -66,7 +74,7 @@ fun drawCell (img, k, easing) =
     val n = 96
     fun pt s =
       let val t = real s / real n
-      in (x0 + Real.round (t * real plotW), valToY (y0, Tween.ease easing t)) end
+      in (x0 + roundEven (t * real plotW), valToY (y0, Tween.ease easing t)) end
     val pts = List.tabulate (n + 1, pt)
     val c = Raster.polyline c pts color
     val c = Raster.polyline c (map (fn (x, y) => (x, y + 1)) pts) color

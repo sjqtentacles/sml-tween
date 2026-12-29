@@ -76,7 +76,8 @@ BounceIn  BounceOut  BounceInOut
 
 Every easing satisfies the boundary contract `ease e 0.0 = 0.0` and
 `ease e 1.0 = 1.0`. The `back`, `elastic`, and `bounce` families overshoot
-between the endpoints; the elastic curves stay within `[-0.38, 1.38]`.
+between the endpoints; the elastic curves are damped to stay within a
+`[-0.3, 1.3]` envelope.
 
 ## Testing
 
