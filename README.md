@@ -51,6 +51,8 @@ val s2 = sample realLerp frames 2.0   (* 20.0 *)
 (* Out-of-range time clamps to the first / last frame value. *)
 val before = sample realLerp frames (~1.0)  (* 0.0  *)
 val after  = sample realLerp frames 3.0     (* 20.0 *)
+
+(* Frames that share a time make a jump: at that time the later one wins. *)
 ```
 
 ### Easing functions

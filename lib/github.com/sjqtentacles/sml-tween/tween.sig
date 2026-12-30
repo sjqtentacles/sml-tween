@@ -13,7 +13,9 @@ sig
     | ElasticIn | ElasticOut | ElasticInOut
     | BounceIn | BounceOut | BounceInOut
 
-  (* ease e t : maps [0,1] -> roughly [0,1]; back/elastic/bounce overshoot *)
+  (* ease e t : maps [0,1] -> roughly [0,1]; back/elastic/bounce overshoot.
+     Outside [0,1] the formulas extrapolate, except that the Circ curves hold
+     the value they have where their circle ends. *)
   val ease : easing -> real -> real
 
   (* lerp start stop t = start + (stop - start) * t *)
@@ -24,6 +26,7 @@ sig
 
   type 'a frame = { at : real, easing : easing, value : 'a }
 
-  (* sample lerpFn frames time : interpolate over a keyframe timeline *)
+  (* sample lerpFn frames time : interpolate over a keyframe timeline.
+     At a time shared by several frames, the last of them in the list wins. *)
   val sample : ('a -> 'a -> real -> 'a) -> 'a frame list -> real -> 'a
 end
